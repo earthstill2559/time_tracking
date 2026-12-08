@@ -1,0 +1,88 @@
+services:
+  web:
+    image: ${WEB_IMAGE:-python:3.12-slim}
+    working_dir: /app
+    command: >
+      sh -c "pip install --no-cache-dir -r requirements.txt &&
+      python manage.py migrate &&
+      python manage.py migrate --database=timescale &&
+      python manage.py runserver 0.0.0.0:8000"
+    ports:
+      - "${WEB_PORT:-8000}:8000"
+    volumes:
+      - .:/app
+    env_file:
+      - .env
+    environment:
+      DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE:-config.settings.dev}
+      DB_HOST: ${DB_DOCKER_HOST:-postgresql}
+      TS_DB_HOST: ${TS_DB_DOCKER_HOST:-timescaledb}
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      timescaledb:
+        condition: service_healthy
+    networks:
+      - database
+
+  postgresql:
+    image: ${POSTGRES_IMAGE:-postgres:16-alpine}
+    environment:
+      POSTGRES_DB: ${DB_NAME:?Set DB_NAME in .env}
+      POSTGRES_USER: ${DB_USER:?Set DB_USER in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    ports:
+      - "${DB_EXTERNAL_PORT:-5432}:5432"
+    volumes:
+      - postgresql_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - database
+
+  timescaledb:
+    image: ${TIMESCALE_IMAGE:-timescale/timescaledb:latest-pg16}
+    environment:
+      POSTGRES_DB: ${TS_DB_NAME:?Set TS_DB_NAME in .env}
+      POSTGRES_USER: ${TS_DB_USER:?Set TS_DB_USER in .env}
+      POSTGRES_PASSWORD: ${TS_DB_PASSWORD:?Set TS_DB_PASSWORD in .env}
+    ports:
+      - "${TS_DB_EXTERNAL_PORT:-5433}:5432"
+    volumes:
+      - timescaledb_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - database
+
+  pgadmin:
+    image: ${PGADMIN_IMAGE:-dpage/pgadmin4:latest}
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:?Set PGADMIN_DEFAULT_EMAIL in .env}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:?Set PGADMIN_DEFAULT_PASSWORD in .env}
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      timescaledb:
+        condition: service_healthy
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    networks:
+      - database
+
+volumes:
+  postgresql_data:
+  timescaledb_data:
+  pgadmin_data:
+
+networks:
+  database:
+    driver: bridge
