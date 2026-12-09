@@ -10,13 +10,13 @@ https://docs.djangoproject.com/en/6.1/howto/deployment/wsgi/
 import os
 from pathlib import Path
 
-from dotenv import load_dotenv
+import environ
 from django.core.wsgi import get_wsgi_application
 
-load_dotenv(Path(__file__).resolve().parent.parent / ".env")
-os.environ.setdefault(
-    "DJANGO_SETTINGS_MODULE",
-    os.getenv("DJANGO_SETTINGS_MODULE", "config.settings.prod"),
-)
+environ.Env.read_env(Path(__file__).resolve().parent.parent / ".env")
+if os.getenv("DJANGO_ENV"):
+    os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
+else:
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.prod")
 
 application = get_wsgi_application()

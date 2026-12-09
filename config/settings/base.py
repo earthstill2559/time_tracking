@@ -1,21 +1,17 @@
 
-import os
 from pathlib import Path
-from dotenv import load_dotenv
+import environ
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 # Load Environment Variables
-load_dotenv(BASE_DIR / ".env")
+environ.Env.read_env(BASE_DIR / ".env")
+env = environ.Env()
 
 # Security
-SECRET_KEY = os.getenv("SECRET_KEY")
-DEBUG = os.getenv("DEBUG", "False").lower() in {"1", "true", "yes", "on"}
-ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
-    if host.strip()
-]
+SECRET_KEY = env("DJANGO_SECRET_KEY", default=env("SECRET_KEY", default=None))
+DEBUG = False
+ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"]))
 
 # Application
 INSTALLED_APPS = [
@@ -66,20 +62,20 @@ ASGI_APPLICATION = "config.asgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("DB_NAME"),
-        "USER": os.getenv("DB_USER"),
-        "PASSWORD": os.getenv("DB_PASSWORD"),
-        "HOST": os.getenv("DB_HOST", "localhost"),
-        "PORT": os.getenv("DB_PORT", "5432"),
+        "NAME": env("DB_NAME", default=None),
+        "USER": env("DB_USER", default=None),
+        "PASSWORD": env("DB_PASSWORD", default=None),
+        "HOST": env("DB_HOST", default="localhost"),
+        "PORT": env.int("DB_PORT", default=5432),
     },
 
     "timescale": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("TS_DB_NAME"),
-        "USER": os.getenv("TS_DB_USER"),
-        "PASSWORD": os.getenv("TS_DB_PASSWORD"),
-        "HOST": os.getenv("TS_DB_HOST", "localhost"),
-        "PORT": os.getenv("TS_DB_PORT", "5432"),
+        "NAME": env("TS_DB_NAME", default=None),
+        "USER": env("TS_DB_USER", default=None),
+        "PASSWORD": env("TS_DB_PASSWORD", default=None),
+        "HOST": env("TS_DB_HOST", default="localhost"),
+        "PORT": env.int("TS_DB_PORT", default=5432),
     },
 }
 
@@ -118,3 +114,10 @@ MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+#CELERY
+CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://localhost:6379/0")
+CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="redis://localhost:6379/1")
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_TASK_TRACK_STARTED = True
+CELERY_TASK_TIME_LIMIT = 3600
